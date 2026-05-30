@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>TTS Project - Conversor</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+</head>
+<body class="container mt-5">
+    <h1 class="mb-4">Convertidor de Texto a Voz</h1>
+    
+    <form id="ttsForm" method="POST" enctype="multipart/form-data" class="card card-body shadow-sm">
+        <div class="mb-3 border-bottom pb-3">
+            <label for="credentials_path" class="form-label fw-bold">Configuración Google Cloud (Ruta JSON):</label>
+            <input type="text" name="credentials_path" id="credentials_path" class="form-control" placeholder="C:/ruta/a/tu/llave.json" value="{{ credentials_path or '' }}">
+            <small class="text-muted">Pega aquí la ruta completa a tu archivo de credenciales .json si vas a usar voces de Google.</small>
+        </div>
+        <div class="mb-3 border-bottom pb-3">
+            <label class="form-label fw-bold">Automatización Visual (APIs de Imágenes):</label>
+            <div class="mb-2">
+                <input type="text" name="search_query" class="form-control" placeholder="Tema del video (ej: Naturaleza)" value="{{ search_query or '' }}">
+                <small class="text-muted">El tema se usará para buscar en todos los bancos configurados.</small>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <input type="text" name="pexels_api_key" class="form-control" placeholder="Pexels API Key" value="{{ pexels_api_key or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <input type="text" name="pixabay_api_key" class="form-control" placeholder="Pixabay API Key" value="{{ pixabay_api_key or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <input type="text" name="freepik_api_key" class="form-control" placeholder="Freepik API Key" value="{{ freepik_api_key or '' }}">
+                </div>
+            </div>
+            <small class="text-muted d-block mt-1">Se obtendrán hasta 5 imágenes de cada herramienta configurada.</small>
+        </div>
+        <div class="mb-3">
+            <label for="text" class="form-label">Ingresa tu texto:</label>
+            <textarea name="text" id="text" class="form-control" rows="4"></textarea>
+        </div>
+        <div class="mb-3">
+            <label for="file" class="form-label">O sube un archivo (PDF, Word, TXT):</label>
+            <input type="file" name="file" id="file" class="form-control" accept=".pdf,.docx,.txt">
+        </div>
+        <div class="mb-3">
+            <label for="images" class="form-label">O sube tus fotos manualmente:</label>
+            <input type="file" name="images" id="images" class="form-control" accept="image/*" multiple>
+        </div>
+        <div class="mb-3">
+            <label for="voice_config" class="form-label">Selecciona una Voz:</label>
+            <select name="voice_config" id="voice_config" class="form-select">
+                <optgroup label="Google Cloud API (Alta Calidad)">
+                    {% for v in google_voices %}
+                    <option value="{{ v.id }}" {% if selected_voice == v.id %}selected{% endif %}>{{ v.name }}</option>
+                    {% endfor %}
+                </optgroup>
+                <optgroup label="Local Engine (Sistema)">
+                    {% for voice in local_voices %}
+                    {% set local_id = 'local_' ~ voice.id %}
+                    <option value="{{ local_id }}" {% if selected_voice == local_id %}selected{% endif %}>{{ voice.name }}</option>
+                    {% endfor %}
+                </optgroup>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="rate" class="form-label">Velocidad (Local Engine, palabras/min):</label>
+            <input type="number" name="rate" id="rate" class="form-control" value="{{ request.form.get('rate', 150) }}">
+            <small class="form-text text-muted">Un valor típico es 150-200.</small>
+        </div>
+        <div class="mb-3">
+            <label for="volume" class="form-label">Volumen (Local Engine, 0.0-1.0):</label>
+            <input type="number" step="0.1" min="0.0" max="1.0" name="volume" id="volume" class="form-control" value="{{ request.form.get('volume', 1.0) }}">
+            <small class="form-text text-muted">0.0 es silencio, 1.0 es volumen máximo.</small>
+        </div>
+        <button type="submit" id="submitBtn" class="btn btn-primary">Convertir a MP3</button>
+    </form>
+
+    {% if error_message %}
+    <div class="mt-4 alert alert-danger" role="alert">
+        <strong>¡Error!</strong> {{ error_message }}
+    </div>
+    {% endif %}
+    {% if audio_file %}
+    <div class="mt-4 alert alert-success">
+        <h3>Resultado:</h3>
+        <audio controls>
+            <source src="{{ url_for('static', filename='audio/' + audio_file) }}" type="audio/mpeg">
+            Tu navegador no soporta el elemento de audio.
+        </audio>
+        <p class="mt-2">
+            <a href="{{ url_for('download_file', filename=audio_file) }}" class="btn btn-secondary">Descargar MP3</a>
+        </p>
+    </div>
+    {% endif %}
+
+    {% if video_file %}
+    <div class="mt-4 alert alert-info">
+        <h3>Video para YouTube Listo:</h3>
+        <video width="100%" controls>
+            <source src="{{ url_for('static', filename='videos/' + video_file) }}" type="video/mp4">
+        </video>
+        <p class="mt-2">
+            <a href="{{ url_for('download_video', filename=video_file) }}" class="btn btn-success">Descargar Video (.mp4)</a>
+        </p>
+    </div>
+    {% endif %}
+
+    <script>
+        // Script para evitar múltiples clics y mostrar estado de carga
+        document.getElementById('ttsForm').onsubmit = function() {
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Procesando archivo grande...';
+            return true;
+        };
+    </script>
+</body>
+</html>
